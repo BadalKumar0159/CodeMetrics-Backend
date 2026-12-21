@@ -15,6 +15,6 @@ const listSchema = new mongoose.Schema({
     ], 
 });
 
-const List = mongoose.model("list", listSchema);
+const userList = mongoose.model("list", listSchema);
 
-export default List;
+export default userList;
