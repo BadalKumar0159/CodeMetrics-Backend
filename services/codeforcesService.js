@@ -1,0 +1,154 @@
+
+const getLeaderboardData = async (usernames, timeRange) => {
+    const userInfo = await fetchUserInfoBatch(usernames);
+
+    const leaderboardData = [];
+    for (const user of usernames) {
+        const data = await buildLeaderboardDataForUser(
+            user,
+            userInfo[user] || {},
+            timeRange
+        );
+
+        leaderboardData.push(data);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    return leaderboardData;
+};
+
+const fetchUserInfoBatch = async (usernames) => {
+    if (usernames.length === 0) return {};
+
+    const batchSize = 50;
+    const batches = [];
+
+    for (let i = 0; i < usernames.length; i += batchSize) {
+        batches.push(usernames.slice(i, i + batchSize));
+    }
+
+    let combinedResults = {};
+    let errorCount = 0;
+
+    for (const batch of batches) {
+        const handles = encodeURIComponent(batch.join(";"));
+
+        try {
+            const response = await fetch( `https://codeforces.com/api/user.info?handles=${handles}` );
+
+            if (!response.ok) {
+                errorCount++;
+                continue;
+            }
+
+            const data = await response.json();
+
+            if (data.status === "OK" && Array.isArray(data.result)) {
+                data.result.forEach(user => {
+                    combinedResults[user.handle] = user;
+                });
+            } else {
+                errorCount++;
+            }
+
+        } catch (error) {
+            errorCount++;
+            console.error("Error fetching user info:", error);
+        }
+
+        if (batches.length > 1) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    }
+
+    if (errorCount === batches.length && batches.length > 0) {
+        throw new Error("Failed to fetch user information from Codeforces");
+    }
+
+    return combinedResults;
+};
+
+const buildLeaderboardDataForUser = async (user, userInfo, timeRange) => {
+    try {
+        const rangeCutoff = Date.now() - timeRange * 24 * 60 * 60 * 1000;
+        const recentSubmissions = await fetchRecentSubmissions( user, rangeCutoff );
+
+        const acceptedSubmissions = recentSubmissions.filter( sub => sub.verdict === "OK" );
+        const uniqueProblemIds = new Set();
+
+        acceptedSubmissions.forEach(sub => {
+            const problemId = `${sub.problem.contestId}-${sub.problem.index}`;
+            uniqueProblemIds.add(problemId);
+        });
+
+        const submissionDays = new Set();
+        recentSubmissions.forEach(sub => {
+            const date = new Date(sub.creationTimeSeconds * 1000);
+            submissionDays.add( `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}` );
+        });
+
+        return {
+            username: user,
+            totalSubmissions: recentSubmissions.length,
+            acceptedSubmissions: acceptedSubmissions.length,
+            uniqueProblemsSolved: uniqueProblemIds.size,
+            activeDays: submissionDays.size,
+            rating: userInfo?.rating || "N/A",
+            rank: userInfo?.rank || "unrated",
+            profileUrl: `https://codeforces.com/profile/${user}`,
+            avatar: userInfo?.avatar,
+            id: user
+        };
+
+    } catch (error) {
+        console.error("Error fetching data for", user, error);
+
+        return {
+            username: user,
+            acceptedSubmissions: 0,
+            uniqueProblemsSolved: 0,
+            activeDays: 0,
+            totalSubmissions: 0,
+            rating: userInfo?.rating || "N/A",
+            rank: userInfo?.rank || "error",
+            profileUrl: `https://codeforces.com/profile/${user}`,
+            error: true,
+            id: user
+        };
+    }
+};
+
+const fetchRecentSubmissions = async (username, rangeCutoff) => {
+    const count = 1000;
+    let from = 1;
+    let recentSubmissions = [];
+
+    while (true) {
+        const response = await fetch( `https://codeforces.com/api/user.status?handle=${encodeURIComponent(username)}&from=${from}&count=${count}` );
+
+        if (!response.ok) 
+            throw new Error(`Submissions API failed: ${response.status}`);
+
+        const data = await response.json();
+
+        if (data.status !== "OK") 
+            throw new Error("Failed to fetch submissions");
+
+        const submissions = data.result || [];
+        if (submissions.length === 0) break;
+
+        const recent = submissions.filter( sub => sub.creationTimeSeconds * 1000 >= rangeCutoff );
+        recentSubmissions.push(...recent);
+
+        const oldestSubmission = submissions[submissions.length - 1];
+
+        if ( submissions.length < count || oldestSubmission.creationTimeSeconds * 1000 < rangeCutoff ) break;
+
+        from += count;
+        await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    return recentSubmissions;
+};
+
+export { getLeaderboardData };
