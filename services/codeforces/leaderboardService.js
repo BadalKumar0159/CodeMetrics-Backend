@@ -4,11 +4,7 @@ const getLeaderboardData = async (usernames, timeRange) => {
 
     const leaderboardData = [];
     for (const user of usernames) {
-        const data = await buildLeaderboardDataForUser(
-            user,
-            userInfo[user] || {},
-            timeRange
-        );
+        const data = await buildLeaderboardDataForUser( user, userInfo[user] || {}, timeRange );
 
         leaderboardData.push(data);
         await new Promise(resolve => setTimeout(resolve, 2000));
@@ -70,7 +66,10 @@ const fetchUserInfoBatch = async (usernames) => {
 
 const buildLeaderboardDataForUser = async (user, userInfo, timeRange) => {
     try {
-        const rangeCutoff = Date.now() - timeRange * 24 * 60 * 60 * 1000;
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        const rangeCutoff = Math.floor(now.getTime()) - ((timeRange - 1) * 24 * 60 * 60 * 1000);
         const recentSubmissions = await fetchRecentSubmissions( user, rangeCutoff );
 
         const acceptedSubmissions = recentSubmissions.filter( sub => sub.verdict === "OK" );
@@ -137,7 +136,7 @@ const fetchRecentSubmissions = async (username, rangeCutoff) => {
         const submissions = data.result || [];
         if (submissions.length === 0) break;
 
-        const recent = submissions.filter( sub => sub.creationTimeSeconds * 1000 >= rangeCutoff );
+        const recent = submissions.filter( sub => sub.creationTimeSeconds * 1000 > rangeCutoff );
         recentSubmissions.push(...recent);
 
         const oldestSubmission = submissions[submissions.length - 1];

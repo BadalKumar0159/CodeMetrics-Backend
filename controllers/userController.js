@@ -10,6 +10,15 @@ const add = async (req, res) => {
         if (!username) 
             return res.status(400).json({ message: "Username is required"});
 
+        const response = await fetch(`https://codeforces.com/api/user.info?handles=${username}`);
+        
+        if(!response.ok)
+            return res.status(400).json({message: "Invalid codeforces username"});
+
+        const userData = await response.json();
+        if(userData.status !== "OK")
+            return res.status(400).json({message: "Invalid codeforces username"});
+
         let leaderboard = await userList.findOne({ userid }); 
 
         if (leaderboard) {
