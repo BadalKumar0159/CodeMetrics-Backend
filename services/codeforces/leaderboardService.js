@@ -1,13 +1,50 @@
 
+import redis from "../../config/redis.js";
+
 const getLeaderboardData = async (usernames, timeRange) => {
-    const userInfo = await fetchUserInfoBatch(usernames);
+    if(!usernames.length) return [];
+    
+    const keys = usernames.map((user) => `cf:leaderboard:${user.toLowerCase()}:${timeRange}`);
+    let cacheResults = [];
+
+    try{
+        cacheResults = await redis.mget(keys);
+    } catch (error) {
+        console.error("Redis MGET error (leaderboard):", error.message);
+    }
 
     const leaderboardData = [];
-    for (const user of usernames) {
-        const data = await buildLeaderboardDataForUser( user, userInfo[user] || {}, timeRange );
+    const missedUsernames = [];
 
-        leaderboardData.push(data);
-        await new Promise(resolve => setTimeout(resolve, 2000));
+    usernames.forEach((user, idx) => {
+        if(cacheResults[idx])
+            leaderboardData.push(JSON.parse(cacheResults[idx]));
+        else
+            missedUsernames.push(user);
+    });
+
+    console.log(`Leaderboard (${timeRange}d): ${leaderboardData.length} HIT, ${missedUsernames.length} MISS`);
+
+    if(missedUsernames.length > 0) {
+        const userInfo = await fetchUserInfoBatch(missedUsernames);
+
+        for (let i=0; i<missedUsernames.length; i++) {
+            const user = missedUsernames[i];
+            const data = await buildLeaderboardDataForUser( user, userInfo[user.toLowerCase()] || {}, timeRange );
+
+            leaderboardData.push(data);
+
+            if(!data.error){
+                try{
+                    await redis.set(`cf:leaderboard:${user.toLowerCase()}:${timeRange}`, JSON.stringify(data), "EX", 900);
+                } catch (error) {
+                    console.error("Redis SET error (leaderboard):", error.message);
+                }
+            }
+
+            if(i < missedUsernames.length-1)
+                await new Promise(resolve => setTimeout(resolve, 2000));
+        }
     }
 
     return leaderboardData;
@@ -41,7 +78,7 @@ const fetchUserInfoBatch = async (usernames) => {
 
             if (data.status === "OK" && Array.isArray(data.result)) {
                 data.result.forEach(user => {
-                    combinedResults[user.handle] = user;
+                    combinedResults[user.handle.toLowerCase()] = user;
                 });
             } else {
                 errorCount++;
@@ -52,7 +89,7 @@ const fetchUserInfoBatch = async (usernames) => {
             console.error("Error fetching user info:", error);
         }
 
-        if (batches.length > 1) {
+        if (batches.length > 0) {
             await new Promise(resolve => setTimeout(resolve, 2000));
         }
     }

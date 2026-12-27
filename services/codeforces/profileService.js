@@ -1,4 +1,19 @@
+import redis from "../../config/redis.js";
+
 const getUserProfileData = async (username) => {
+    const cacheKey = `cf:profile:${username.toLowerCase()}`;
+
+    try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+            console.log(`Profile (${username}): Cache HIT`);
+            return JSON.parse(cached);
+        }
+    } catch (err) {
+        console.error("Redis read error (profile):", err.message);
+    }
+    console.log(`Profile (${username}): Cache MISS`);
+
     const userInfo = await fetchUserInfo(username);
     const allSubmissions = await fetchAllSubmissions(username);
 
@@ -26,7 +41,7 @@ const getUserProfileData = async (username) => {
     const tagStats = calculateTagStats(acceptedSubmissions);
     const recentActivity = calculateRecentActivity(recentSubmissions);
 
-    return {
+    const profileData = {
         ...userInfo,
         submissions: allSubmissions,
         recentAcceptedSubmissions: acceptedSubmissions.length,
@@ -40,10 +55,19 @@ const getUserProfileData = async (username) => {
         recentActivity,
         profileUrl: `https://codeforces.com/profile/${username}`
     };
+
+    try {
+        await redis.set(cacheKey, JSON.stringify(profileData), "EX", 900);
+    } catch (error) {
+        console.error("Redis write error (profile):", error.message);
+    }
+
+    return profileData;
 };
 
 
 const fetchUserInfo = async (username) => {
+
     const response = await fetch( `https://codeforces.com/api/user.info?handles=${username}` );
 
     if (!response.ok)
@@ -58,6 +82,18 @@ const fetchUserInfo = async (username) => {
 };
 
 const fetchAllSubmissions = async (username) => {
+    const cacheKey = `cf:submissions:${username.toLowerCase()}`;
+
+    try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+            console.log(`Submissions (${username}): Cache HIT`);
+            return JSON.parse(cached);
+        }
+    } catch (err) {
+        console.error("Redis read error (submissions):", err.message);
+    }
+    console.log(`Submissions (${username}): Cache MISS`);
    
     const response = await fetch( `https://codeforces.com/api/user.status?handle=${username}` );
 
@@ -70,6 +106,13 @@ const fetchAllSubmissions = async (username) => {
         throw new Error("Failed to fetch submissions");
 
     const submissions = data.result || [];
+
+    try {
+        await redis.set(cacheKey, JSON.stringify(submissions), "EX", 600);
+    } catch (err) {
+        console.error("Redis write error (submissions):", err.message);
+    }
+
     return submissions;
 };
 

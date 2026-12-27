@@ -1,12 +1,12 @@
+import 'dotenv/config';
 import express from 'express';
-import dotenv from 'dotenv';
 import cors from 'cors'; 
 import authRouter from './routes/authRoutes.js';
 import userRouter from './routes/userRoutes.js';
 import codeforcesRouter from './routes/codeforcesRoutes.js'
-import connectDB from './db/connectDB.js';
+import connectDB from './config/connectDB.js';
+import "./config/redis.js";
 
-dotenv.config();
 const app = express();
 
 const port = process.env.PORT || 8000;
