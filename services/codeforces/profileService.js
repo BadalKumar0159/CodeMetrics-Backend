@@ -23,14 +23,14 @@ const getUserProfileData = async (username) => {
     const rangeCutoff = Math.floor(now.getTime()) - (29 * 24 * 60 * 60 * 1000); // Last 30 days
 
     const recentSubmissions = allSubmissions.filter( sub => sub.creationTimeSeconds * 1000 >= rangeCutoff );
-    const acceptedSubmissions = recentSubmissions.filter( sub => sub.verdict === "OK" );
+    const acceptedSubmissions = allSubmissions.filter( sub => sub.verdict === "OK" );
 
     const uniqueProblemsSolved = new Set(
         acceptedSubmissions.map( sub => `${sub.problem.contestId}-${sub.problem.index}` )
     );
 
     const submissionDays = new Set();
-    recentSubmissions.forEach(sub => {
+    allSubmissions.forEach(sub => {
         const date = new Date(sub.creationTimeSeconds * 1000);
         submissionDays.add( `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}` );
     });
@@ -44,10 +44,8 @@ const getUserProfileData = async (username) => {
     const profileData = {
         ...userInfo,
         submissions: allSubmissions,
-        recentAcceptedSubmissions: acceptedSubmissions.length,
         uniqueProblemsSolved: uniqueProblemsSolved.size,
         activeDays: submissionDays.size,
-        totalSubmissions: recentSubmissions.length,
         problemsByRating,
         verdictStats,
         languageStats,
