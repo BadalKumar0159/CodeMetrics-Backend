@@ -1,4 +1,4 @@
-# ⚙️ CodeMetrics Backend
+# CodeMetrics Backend
 
 <p align="center">
 
@@ -6,175 +6,165 @@
 ![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Mongoose](https://img.shields.io/badge/Mongoose-880000?style=for-the-badge&logo=mongoose&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
 </p>
 
-A scalable **Node.js** and **Express.js** REST API that powers the **CodeMetrics** platform. It handles user authentication, Codeforces username management, database operations, and provides APIs for analytics consumed by the frontend application.
+CodeMetrics Backend is a REST API built with Node.js, Express, MongoDB, and Redis. It powers the CodeMetrics platform by handling user authentication, managing tracked Codeforces handles, and serving cached analytics, friend leaderboards, CP31 progress, and upcoming contests.
 
 ---
 
-## 🌐 Live API
+## Live Links
 
-- **API Base URL:** https://codemetrics-backend.onrender.com/
-- **Frontend Application:** https://codemetrics-frontend.vercel.app/
-
----
-
-## Table of Contents
-
-- Features
-- Tech Stack
-- Project Structure
-- Installation
-- API Modules
-- Environment Variables
-- Related Repository
-- Future Improvements
-- Key Highlights
+- **Backend API:** https://codemetrics-backend.onrender.com/
+- **Frontend App:** https://codemetrics-frontend.vercel.app/
+- **Frontend Repository:** https://github.com/BadalKumar0159/CodeMetrics-Frontend
 
 ---
 
-## ✨ Features
+## Key Highlights
+
+- **Redis Caching Layer:** Caches Codeforces profiles, submission histories, leaderboards, and contest lists to speed up repeat requests and reduce external API calls, with automatic fallback if Redis is unavailable.
+- **Rate-Limit-Safe API Fetching:** Batches user info requests and add delays between uncached Codeforces API calls to stay safely within Codeforces rate limits.
+- **Backend Data Processing:** Transforms raw Codeforces submission logs into structured, ready-to-use metrics for profile charts, leaderboards, and CP31 tracking—keeping the frontend fast and lightweight.
+- **Clean Layered Architecture:** Separates routes, auth middleware, controllers, database models, and external API services for maintainability.
+- **Secure Authentication:** Uses password hashing, JWT-based route protection, and live Codeforces handle validation before saving user lists.
+
+---
+
+## Features
 
 ### Authentication
+- User registration and login with email validation and `bcryptjs` password hashing.
+- Protected routes using JWT token verification.
 
-- User Registration
-- Secure User Login
-- User Verification
+### Competitor Handle Management
+- Validates Codeforces handles against the live Codeforces API before saving them.
+- Supports adding, removing, and fetching a user's tracked competitor handles in MongoDB.
 
-### Username Management
-
-- Add Codeforces usernames
-- Remove usernames
-- Retrieve saved usernames
-
-### Database
-
-- MongoDB Integration
-- Mongoose ODM
-- Efficient User Data Storage
-
-### REST APIs
-
-- Authentication APIs
-- Username Management APIs
-- Frontend Integration APIs
+### Codeforces Analytics & Services
+- **Profile Analytics:** Computes solved problem counts, active days, rating breakdowns, verdict distributions, top languages, top tags, and 30-day activity trends.
+- **Friend Leaderboards:** Calculates time-filtered rankings (submissions, solved problems, active days, and ratings) across saved handles.
+- **Integrated CP31 Sheet:** Syncs solved problem IDs from user submissions to track progress on CP31 practice ladders.
+- **Upcoming Contests:** Fetches scheduled Codeforces contests and sorts them by start time.
 
 ---
 
-## 🛠️ Tech Stack
+## API Endpoints
 
-| Technology | Purpose |
-|------------|---------|
-| Node.js | Runtime Environment |
-| Express.js | Backend Framework |
-| MongoDB | Database |
-| Mongoose | ODM |
-| CORS | Cross-Origin Resource Sharing |
-| dotenv | Environment Variable Management |
+### Auth (`/api/auth`)
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| `POST` | `/api/auth/register` | Public | Register a new user account |
+| `POST` | `/api/auth/login` | Public | Log in and receive a JWT token |
+
+### User Management (`/api/user`)
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| `POST` | `/api/user/add` | Protected | Validate and add a Codeforces handle |
+| `POST` | `/api/user/remove` | Protected | Remove a saved Codeforces handle |
+| `GET` | `/api/user/fetchusernames` | Protected | Get all saved handles for the user |
+
+### Codeforces Data (`/api/codeforces`)
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| `GET` | `/api/codeforces/leaderboard` | Protected | Get leaderboard stats (supports `timeRange` query) |
+| `GET` | `/api/codeforces/profile/:username` | Public | Get profile details and chart analytics |
+| `GET` | `/api/codeforces/cp31/:username` | Public | Get solved problem IDs for CP31 tracking |
+| `GET` | `/api/codeforces/contests` | Public | Get upcoming Codeforces contests |
 
 ---
 
-## 📁 Project Structure
+## Tech Stack
+
+| Technology | Role |
+|------------|------|
+| Node.js | Runtime environment |
+| Express | REST API framework |
+| MongoDB & Mongoose | Database and data modeling |
+| Redis (`ioredis`) | In-memory caching |
+| JWT & `bcryptjs` | Authentication and password security |
+
+---
+
+## Project Structure
 
 ```text
 CodeMetrics-Backend
-│
-├── controller
-├── db
-├── models
-├── routes
-├── server.js
+├── config/
+│   ├── connectDB.js
+│   └── redis.js
+├── controllers/
+│   ├── authController.js
+│   ├── codeforcesController.js
+│   └── userController.js
+├── middlewares/
+│   └── authMiddleware.js
+├── models/
+│   ├── list.js
+│   └── user.js
+├── routes/
+│   ├── authRoutes.js
+│   ├── codeforcesRoutes.js
+│   └── userRoutes.js
+├── services/
+│   └── codeforces/
+│       ├── contestService.js
+│       ├── cp31Service.js
+│       ├── leaderboardService.js
+│       └── profileService.js
+├── .gitignore
 ├── package.json
-└── README.md
+├── README.md
+└── server.js
 ```
 
 ---
 
-## ⚙️ Installation
+## Local Setup
 
-### Clone Repository
-
-```bash
-git clone https://github.com/BadalKumar0159/CodeMetrics-Backend.git
-```
-
-### Install Dependencies
+1. Clone the repository and install dependencies:
 
 ```bash
+git clone [https://github.com/BadalKumar0159/CodeMetrics-Backend.git](https://github.com/BadalKumar0159/CodeMetrics-Backend.git)
+cd CodeMetrics-Backend
 npm install
 ```
 
-### Create a `.env` file
+2. Create a `.env` file in the root directory:
 
 ```env
-DATABASE_URL=your_mongodb_connection_string
 PORT=8000
+DATABASE_URL=your_mongodb_connection_string
+REDIS_URL=your_redis_connection_url
+JWT_SECRET=your_jwt_secret_key
 ```
 
-### Run Development Server
+3. Start the server:
 
 ```bash
+# Development (with nodemon)
 npm run server
+
+# Production
+npm start
 ```
 
 ---
 
-## 📡 API Modules
-
-### Authentication
-
-- Register User
-- Login User
-- Get User ID
-
-### Username Management
-
-- Add Username
-- Remove Username
-- Fetch Usernames
-
----
-
-## 🔐 Environment Variables
-
-### Backend (`.env`)
+## Environment Variables
 
 | Variable | Description |
 |----------|-------------|
+| `PORT` | Server port (defaults to `8000`) |
 | `DATABASE_URL` | MongoDB connection string |
-| `PORT` | Backend server port |
+| `REDIS_URL` | Redis connection URL |
+| `JWT_SECRET` | Secret key for signing JWT tokens |
 
 ---
 
-## 📦 Related Repository
-
-The frontend application for this project is available here:
-
-**CodeMetrics Frontend**
-
-https://github.com/BadalKumar0159/CodeMetrics-Frontend
-
----
-
-## 🚀 Future Improvements
-
-- JWT Authentication
-- Input Validation
-- Rate Limiting
-- API Documentation
-
----
-
-## ⭐ Key Highlights
-
-- RESTful API Architecture
-- Secure Authentication
-- Codeforces Username Management
-- MongoDB Database Integration
-- Modular Backend Structure
-- Frontend API Integration
-
----
-
-⭐ If you found this project useful, consider giving it a star on GitHub!
+If you found this project useful, feel free to star the repository.
